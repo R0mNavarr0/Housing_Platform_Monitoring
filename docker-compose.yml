@@ -1,0 +1,153 @@
+services:
+  # ----------------------
+  # Replica Set Paris
+  # ----------------------
+  mongo_db_Paris_1:
+    image: mongo:8.0
+    container_name: mongo_db_Paris_1
+    command: ["--shardsvr", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_db_Paris_1
+    networks: ["mongo-rs"]
+    ports:
+      - "27018:27017"
+    volumes:
+      - ./data/mongo_db_Paris_1:/data/db
+
+  mongo_db_Paris_2:
+    image: mongo:8.0
+    container_name: mongo_db_Paris_2
+    command: ["--shardsvr", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_db_Paris_2
+    networks: ["mongo-rs"]
+    ports:
+      - "27019:27017"
+    volumes:
+      - ./data/mongo_db_Paris_2:/data/db
+
+  mongo_db_Paris_3:
+    image: mongo:8.0
+    container_name: mongo_db_Paris_3
+    command: ["--shardsvr", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_db_Paris_3
+    networks: ["mongo-rs"]
+    ports:
+      - "27026:27017"
+    volumes:
+      - ./data/mongo_db_Paris_3:/data/db
+
+  # ----------------------
+  # Replica Set Lyon
+  # ----------------------
+  mongo_db_Lyon_1:
+    image: mongo:8.0
+    container_name: mongo_db_Lyon_1
+    command: ["--shardsvr", "--replSet", "rs1", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_db_Lyon_1
+    networks: ["mongo-rs"]
+    ports:
+      - "27020:27017"
+    volumes:
+      - ./data/mongo_db_Lyon_1:/data/db
+
+  mongo_db_Lyon_2:
+    image: mongo:8.0
+    container_name: mongo_db_Lyon_2
+    command: ["--shardsvr", "--replSet", "rs1", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_db_Lyon_2
+    networks: ["mongo-rs"]
+    ports:
+      - "27021:27017"
+    volumes:
+      - ./data/mongo_db_Lyon_2:/data/db
+
+  mongo_db_Lyon_3:
+    image: mongo:8.0
+    container_name: mongo_db_Lyon_3
+    command: ["--shardsvr", "--replSet", "rs1", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_db_Lyon_3
+    networks: ["mongo-rs"]
+    ports:
+      - "27027:27017"
+    volumes:
+      - ./data/mongo_db_Lyon_3:/data/db
+
+  # ----------------------
+  # Config Servers pour le sharding
+  # ----------------------
+  mongo_config_1:
+    image: mongo:8.0
+    container_name: mongo_config_1
+    command: ["mongod", "--configsvr", "--replSet", "cfgRS", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_config_1
+    networks: ["mongo-rs"]
+    ports:
+      - "27022:27017"
+    volumes:
+      - ./data/mongo_config_1:/data/db
+
+  mongo_config_2:
+    image: mongo:8.0
+    container_name: mongo_config_2
+    command: ["mongod", "--configsvr", "--replSet", "cfgRS", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_config_2
+    networks: ["mongo-rs"]
+    ports:
+      - "27023:27017"
+    volumes:
+      - ./data/mongo_config_2:/data/db
+
+  mongo_config_3:
+    image: mongo:8.0
+    container_name: mongo_config_3
+    command: ["mongod", "--configsvr", "--replSet", "cfgRS", "--bind_ip_all", "--port", "27017"]
+    hostname: mongo_config_3
+    networks: ["mongo-rs"]
+    ports:
+      - "27024:27017"
+    volumes:
+      - ./data/mongo_config_3:/data/db
+
+  # ----------------------
+  # Mongos (routeur pour le sharding)
+  # ----------------------
+  mongo_router:
+    image: mongo:8.0
+    container_name: mongo_router
+    command: ["mongos", "--configdb", "cfgRS/mongo_config_1:27017,mongo_config_2:27017,mongo_config_3:27017", "--bind_ip_all", "--port", "27017"]
+    depends_on:
+      - mongo_config_1
+      - mongo_config_2
+      - mongo_config_3
+      - mongo_db_Paris_1
+      - mongo_db_Paris_2
+      - mongo_db_Lyon_1
+      - mongo_db_Lyon_2
+    networks: ["mongo-rs"]
+    ports:
+      - "27025:27017"
+
+  mongosqld:
+    build:
+      context: ./mongosqld
+      dockerfile: Dockerfile
+    container_name: mongosqld
+    command:
+      --mongo-uri="mongodb://mongo_router:27017"
+      --addr=0.0.0.0:3307
+    depends_on:
+      - mongo_router
+      - mongo_config_1
+      - mongo_config_2
+      - mongo_config_3
+      - mongo_db_Paris_1
+      - mongo_db_Paris_2
+      - mongo_db_Lyon_1
+      - mongo_db_Lyon_2
+    ports:
+      - "3307:3307"
+    networks: ["mongo-rs"]
+
+networks:
+  mongo-rs:
+    name: mongo-rs
+    driver: bridge
